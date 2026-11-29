@@ -151,27 +151,58 @@ def inject_hourly(sector, idx, S, T_raw, meta, counties, settings: Settings, sto
     name no event."""
     if not settings.active:
         return None
+    return inject_many(sector, idx, S, T_raw, meta, counties, [settings], store, base_year, exclude_days)[0]
+
+
+def inject_many(sector, idx, S, T_raw, meta, counties, settings_list, store: StationStore, base_year=None,
+                exclude_days=None) -> list:
+    """inject_hourly for several settings with one fit: the rules are fitted once on the base year (without the days
+    of every event, should one lie in the base year) and predict the hours of every setting together. Each prediction
+    hour depends only on its own temperature and hour of week, so the result for each setting equals a call of its
+    own with the same fit. Returns one InjectionResult (or None for a setting with no event) per setting."""
     idx = pd.DatetimeIndex(idx)
     base_year = base_year_of(idx) if base_year is None else int(base_year)
-    ev = temperature.event_temperatures(list(counties), sector, settings.window, base_year, store, settings.gap_fill)
-    pos = idx.get_indexer(ev.idx_base)
-    if (pos < 0).any():
-        raise ValueError("event hours placed on the base year are missing from the base-year hours")
     T_rule = temperature.rule_form(np.asarray(T_raw, float), sector)
-    kept = np.isnan(ev.rule)
-    Tt = np.where(kept, T_rule[pos], ev.rule)  # kept hours are overwritten below; this only keeps the arrays finite
-    days = sorted(set(day_of(ev.idx_event)))
-    if exclude_days is not None:
-        days = sorted(set(days) | set(pd.to_datetime(list(exclude_days))))
+    evs, days = [], set(pd.to_datetime(list(exclude_days))) if exclude_days is not None else set()
+    for st in settings_list:
+        if not st.active:
+            evs.append(None)
+            continue
+        ev = temperature.event_temperatures(list(counties), sector, st.window, base_year, store, st.gap_fill)
+        evs.append(ev)
+        days |= set(day_of(ev.idx_event))
+    act = [k for k, ev in enumerate(evs) if ev is not None]
+    if not act:
+        return [None] * len(settings_list)
+    pos_l, kept_l, Tt_l = [], [], []
+    for k in act:
+        ev = evs[k]
+        pos = idx.get_indexer(ev.idx_base)
+        if (pos < 0).any():
+            raise ValueError("event hours placed on the base year are missing from the base-year hours")
+        kept = np.isnan(ev.rule)
+        pos_l.append(pos)
+        kept_l.append(kept)
+        Tt_l.append(np.where(kept, T_rule[pos], ev.rule))  # kept hours are overwritten below; arrays stay finite
+    days = sorted(days)
     fm = ~np.asarray(day_of(idx).isin(pd.DatetimeIndex(days)))  # a window inside the base year leaves the fit
     S_fit = {k: np.asarray(v, float)[fm] for k, v in S.items()}
-    tot, cparts, info = fit_predict(sector, idx[fm], T_rule[fm], S_fit, meta, ev.idx_base, Tt, base_year, days)
-    base_t = {p: np.asarray(S[p], float)[pos] for ps in columns.parts(sector).values() for p in ps}
-    base_sum = {p: np.asarray(S[p], float).sum(0) for p in base_t}
-    new = allocate(sector, tot, cparts, base_t, base_sum)
-    new = {p: np.where(kept, base_t[p], v) for p, v in new.items()}
-    totals = {s: np.where(kept, np.nan, v) for s, v in tot.items()}
-    return InjectionResult(ev.idx_base, new, kept, ev, totals, info)
+    idx_t = pd.DatetimeIndex(np.concatenate([evs[k].idx_base.to_numpy() for k in act]))
+    tot_all, cp_all, info = fit_predict(sector, idx[fm], T_rule[fm], S_fit, meta, idx_t, np.vstack(Tt_l), base_year, days)
+    out = [None] * len(settings_list)
+    r0 = 0
+    for k, pos, kept in zip(act, pos_l, kept_l):
+        r1 = r0 + len(pos)
+        tot = {s: v[r0:r1] for s, v in tot_all.items()}
+        cparts = {p: v[r0:r1] for p, v in cp_all.items()} if cp_all is not None else None
+        base_t = {p: np.asarray(S[p], float)[pos] for ps in columns.parts(sector).values() for p in ps}
+        base_sum = {p: np.asarray(S[p], float).sum(0) for p in base_t}
+        new = allocate(sector, tot, cparts, base_t, base_sum)
+        new = {p: np.where(kept, base_t[p], v) for p, v in new.items()}
+        totals = {s: np.where(kept, np.nan, v) for s, v in tot.items()}
+        out[k] = InjectionResult(evs[k].idx_base, new, kept, evs[k], totals, info)
+        r0 = r1
+    return out
 
 
 # ------------------------------------------------------------------ building files

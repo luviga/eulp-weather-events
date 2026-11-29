@@ -83,3 +83,21 @@ def test_inject_building_spreads_hourly_values():
     other = ~lab.isin(h)
     pd.testing.assert_series_equal(f.loc[other, c], z.loc[other, c])
     assert z.drop(columns=[c, c + "_intensity"]).equals(f.drop(columns=[c, c + "_intensity"]))
+
+
+def test_inject_many_equals_separate_calls(homes):
+    from eulp_weather_events import columns, inject_hourly, meta as meta_mod
+    from eulp_weather_events.inject import inject_many
+    from eulp_weather_events.stations import StationStore
+    d, base = homes
+    idx, T, S = synth.res_hourly(N)
+    m = meta_mod.res_meta(base)
+    store = StationStore(d / "noaa")
+    s1 = from_dict({"event": "none", "window": {"start": "2021-02-14", "end": "2021-02-14"}, "gap_fill": "none"})
+    s2 = from_dict({"event": "none", "window": {"start": "2021-02-15", "end": "2021-02-16"},
+                    "gap_fill": "interpolate_then_nearest"})
+    both = inject_many("res", idx, S, T, m, [synth.COUNTY] * N, [s1, s2], store)
+    for st, r in zip([s1, s2], both):
+        one = inject_hourly("res", idx, S, T, m, [synth.COUNTY] * N, st, store)
+        for p in columns.parts("res")["heat"]:
+            np.testing.assert_allclose(r.new_parts[p], one.new_parts[p], rtol=1e-10, atol=1e-12)
