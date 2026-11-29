@@ -1,0 +1,12 @@
+name,value,unit,source_or_assumption
+towt.heat_balance_min_f,35,deg F,"ASSUMPTION: the heating balance temperature of the time-of-week and temperature line is searched over whole deg F from 35 to 75. The form follows Mathieu et al. 2011 (https://doi.org/10.1109/TSG.2011.2145010), which fits change points by search; the range brackets the 55 deg F median heating balance found in Texas homes."
+towt.heat_balance_max_f,75,deg F,"ASSUMPTION: upper end of the heating balance search, see towt.heat_balance_min_f."
+towt.cool_balance_min_f,50,deg F,"ASSUMPTION: the cooling balance temperature is searched over whole deg F from 50 to 85, the same search form as towt.heat_balance_min_f (Mathieu et al. 2011, https://doi.org/10.1109/TSG.2011.2145010)."
+towt.cool_balance_max_f,85,deg F,"ASSUMPTION: upper end of the cooling balance search, see towt.cool_balance_min_f."
+towt.fans_no_heat_balance_f,0,deg F,"ASSUMPTION: when the business fans line finds no heating term, its heating balance is set to 0 deg F with a zero slope, so the term is inactive."
+towt.fans_no_cool_balance_f,200,deg F,"ASSUMPTION: when the business fans line finds no cooling term, its cooling balance is set to 200 deg F with a zero slope, so the term is inactive."
+forest.n_estimators,100,trees,"100 trees, as the EPEC 2025 code, https://github.com/DeltaE/c-ml-demand-eulp/blob/63cb8c0116b9a6399e23ce9a42bc2b821af4281d/process_hp_data_1.py#L149."
+forest.random_state,555,seed,"Seed 555, as the EPEC 2025 code, https://github.com/DeltaE/c-ml-demand-eulp/blob/63cb8c0116b9a6399e23ce9a42bc2b821af4281d/process_hp_data_1.py#L149."
+forest.sample_seed,555,seed,"Seed of the row sample of each forest, 555, as the sample seed of the EPEC 2025 code, https://github.com/DeltaE/c-ml-demand-eulp/blob/63cb8c0116b9a6399e23ce9a42bc2b821af4281d/process_hp_data_1.py#L220."
+forest.rows_cap,1000000,rows,"ASSUMPTION: each forest trains on at most 1,000,000 building-hours, drawn without replacement. The EPEC 2025 code samples 100,000 rows (https://github.com/DeltaE/c-ml-demand-eulp/blob/63cb8c0116b9a6399e23ce9a42bc2b821af4281d/process_hp_data_1.py#L219); a whole base year is used here, so the cap is raised to keep most of it while memory stays under about 13 GB per process."
+forest.n_jobs,4,threads,"ASSUMPTION: 4 threads per forest, the worker limit of the shared machine the rules were measured on; it changes run time, not results."
