@@ -1,0 +1,10 @@
+# Example of the local configuration of the validation scripts. Copy it outside the repository and fill in the paths.
+out: <folder for tables, charts and logs>
+wx1_tables: <tables folder of the WX1 measuring job>
+wx2_tables: <tables folder of the WX2 measuring job>
+scout_tables: <tables folder of the scout job>
+res_meta: <ResStock 2024 Release 2 Texas baseline metadata CSV>
+com_meta: <ComStock 2024 Release 1 Texas baseline metadata CSV>
+res_upgrade_meta_dir: <folder with TX_upgrade0<u>_metadata_and_annual_results.parquet>
+noaa_dirs: [<folder with <year>/<station>.csv>]
+noaa_download_dir: <folder for NOAA files downloaded by fetch_noaa.py>
