@@ -104,16 +104,16 @@ def at_capacity_ratios(T, delivered, backup_heat, rated_kw, fit_mask):
 
 def capacity_line(T, delivered, backup_heat, rated_kw, fit_mask):
     """Straight line a + b T through the at-capacity bins (bin medians over buildings of each building's median ratio,
-    at bin centres, weights = square root of the buildings in the bin). Only bins whose lower edge is at or below
-    params retention.csv measure.max_bin_lo_f and that hold at least measure.min_buildings_per_bin buildings enter.
+    at bin centres, weights = square root of the buildings in the bin). Only bins whose upper edge is at or below
+    params retention.csv measure.max_bin_hi_f and that hold at least measure.min_buildings_per_bin buildings enter.
     Returns dict with a, b, the bins used and the bin table."""
     width = _params.num("retention", "measure.bin_width_f")
-    top = _params.num("retention", "measure.max_bin_lo_f")
+    top = _params.num("retention", "measure.max_bin_hi_f")
     nmin = _params.integer("retention", "measure.min_buildings_per_bin")
     r = at_capacity_ratios(T, delivered, backup_heat, rated_kw, fit_mask)
     bins = r.groupby("bin_lo_f").agg(buildings=("ratio_median", "size"), building_hours=("hours", "sum"),
                                      median=("ratio_median", "median")).reset_index()
-    use = bins[(bins.bin_lo_f <= top) & (bins.buildings >= nmin)]
+    use = bins[(bins.bin_lo_f + width <= top) & (bins.buildings >= nmin)]
     out = {"bins": bins, "bins_used": use, "a": np.nan, "b": np.nan}
     if len(use) >= 2:
         b, a = np.polyfit(use.bin_lo_f + width / 2, use["median"], 1, w=np.sqrt(use.buildings))

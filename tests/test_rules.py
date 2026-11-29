@@ -136,7 +136,7 @@ def test_capacity_line_recovers_line():
     comp = rated * (a + b * (np.floor(T / 5) * 5 + 2.5))  # compressor heat at the bin centre
     bk = dl - comp
     r = capacity_line(T, dl, bk, rated, np.ones(h, bool))
-    assert list(r["bins_used"].bin_lo_f) == [5.0, 10.0, 15.0, 20.0, 25.0]
+    assert list(r["bins_used"].bin_lo_f) == [5.0, 10.0, 15.0, 20.0]  # upper edges at or below 25 deg F
     np.testing.assert_allclose([r["a"], r["b"]], [a, b], rtol=1e-6)
 
 
