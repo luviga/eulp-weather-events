@@ -48,15 +48,15 @@ def by_distance(fid: str, candidates) -> list[str]:
 def read_global_hourly(path: str | Path) -> pd.Series:
     """Hourly air temperature (deg F) of one NOAA Global Hourly file, indexed by UTC hour.
 
-    Only report type FM-15 is read; missing values and rejected quality codes are dropped; each report is moved to the
+    Only the routine hourly report types of params temperature.csv noaa.report_types are read; missing values and rejected quality codes are dropped; each report is moved to the
     nearest whole UTC hour and several reports in one hour are averaged."""
-    rtype = _params.text("temperature", "noaa.report_type")
+    rtypes = _params.text("temperature", "noaa.report_types").split()
     miss = _params.num("temperature", "noaa.missing_value")
     scale = _params.num("temperature", "noaa.scale")
     bad = _params.text("temperature", "noaa.reject_quality_codes").split()
     k, b = _params.num("temperature", "c_to_f_scale"), _params.num("temperature", "c_to_f_offset")
     d = pd.read_csv(path, usecols=["DATE", "REPORT_TYPE", "TMP"], dtype=str)
-    d = d[d.REPORT_TYPE.str.strip() == rtype]
+    d = d[d.REPORT_TYPE.str.strip().isin(rtypes)]
     if len(d) == 0:
         return pd.Series(dtype=float, name="temp_f", index=pd.DatetimeIndex([]))
     v = d.TMP.str.split(",", expand=True)
