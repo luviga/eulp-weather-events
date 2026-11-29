@@ -304,7 +304,7 @@ def inject_folder(in_dir, out_dir, sector: str, settings: Settings, base_meta: p
     res = inject_hourly(sector, idx, S, T_raw, meta, counties, settings, StationStore(noaa_dirs), base_year)
     for k, b in enumerate(ids):
         new = {p: pd.Series(v[:, k], index=res.idx_base) for p, v in res.new_parts.items()}
-        inject_building(frames[b], new, sector).to_parquet(out_dir / paths[b].name, index=False)
+        inject_building(frames[b], new, sector).to_parquet(out_dir / paths[b].name)  # keeps the file's own index
     st = pd.DataFrame({"bldg_id": ids, "county": counties, "station": res.temps.station_of,
                        "stand_in": res.temps.stand_in, "hours_kept_base_year": res.kept_base.sum(0)})
     return FolderReport(len(ids), True, res.gap_counts(), st)

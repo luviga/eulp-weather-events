@@ -20,7 +20,9 @@ def homes(tmp_path_factory):
     src = d / "in"
     src.mkdir()
     for j, b in enumerate(base.index):
-        synth.res_file(idx, T, S, j).to_parquet(src / f"{b}-0.parquet", index=False)
+        f = synth.res_file(idx, T, S, j)
+        f.index = pd.Index(np.full(len(f), b), name="bldg_id")  # NREL files carry bldg_id as their index
+        f.to_parquet(src / f"{b}-0.parquet")
     # NOAA file of the mapped station: cold days in mid-February 2021, a 5-hour gap on 14 February
     utc = pd.date_range("2020-12-31 00:00", "2022-01-01 00:00", freq="h")
     t = np.full(len(utc), 45.0)
@@ -64,6 +66,7 @@ def test_inject_folder_changes_only_heating_and_cooling_in_window(homes):
                 pd.testing.assert_series_equal(a.loc[gap_rows, c], z.loc[gap_rows, c])
             else:
                 pd.testing.assert_series_equal(a[c], z[c])  # every other column, every hour
+        assert a.index.equals(z.index) and a.index.name == "bldg_id"
         heat_in = z.loc[inside & ~gap_rows, synth.RES_FILE_COLS["heating"]].sum()
         heat_base = a.loc[inside & ~gap_rows, synth.RES_FILE_COLS["heating"]].sum()
         assert heat_in > 1.5 * heat_base  # the 12 deg F event days need far more heat than mild February 2018
