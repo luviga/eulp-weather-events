@@ -104,3 +104,13 @@ def test_inject_many_equals_separate_calls(homes):
         one = inject_hourly("res", idx, S, T, m, [synth.COUNTY] * N, st, store)
         for p in columns.parts("res")["heat"]:
             np.testing.assert_allclose(r.new_parts[p], one.new_parts[p], rtol=1e-10, atol=1e-12)
+
+
+def test_inject_building_keeps_column_types():
+    idx, T, S = synth.res_hourly(1)
+    f = synth.res_file(idx, T, S, 0)
+    c = synth.RES_FILE_COLS["heating"]
+    f[c + "_intensity"] = f[c + "_intensity"].astype("double[pyarrow]")  # as in NREL files read by pandas 3
+    h = pd.DatetimeIndex(["2018-03-01 05:00"])
+    z = inject_building(f, {"heating": pd.Series([8.0], index=h)}, "res")
+    assert (z.dtypes == f.dtypes).all()

@@ -245,12 +245,12 @@ def inject_building(frame: pd.DataFrame, new_hourly: dict, sector: str) -> pd.Da
         val = s.reindex(lr).to_numpy(float) * share
         col = out[c].to_numpy(copy=True)
         col[rows] = val.astype(col.dtype)
-        out[c] = col
+        out[c] = pd.Series(col, index=out.index).astype(frame[c].dtype)  # keep the column type (numpy or pyarrow)
         ci = c + "_intensity"
         if ci in out.columns and k_int is not None:
             ic = out[ci].to_numpy(copy=True)
             ic[rows] = (val * k_int).astype(ic.dtype)
-            out[ci] = ic
+            out[ci] = pd.Series(ic, index=out.index).astype(frame[ci].dtype)
     return out
 
 
