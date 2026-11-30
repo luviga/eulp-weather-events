@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eulp-weather-events"
-version = "0.1.0"
+version = "0.2.0"
 description = "Recompute heating and cooling in NREL ResStock and ComStock building load files for the days of an observed weather event."
 readme = "README.md"
 requires-python = ">=3.11"

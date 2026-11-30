@@ -59,7 +59,7 @@ weather_injection:
   window: null                  # or {start: YYYY-MM-DD, end: YYYY-MM-DD} to use any other window
   placement: same_dates
   temperature_source: noaa_stations
-  gap_fill: none                # none | interpolate_then_nearest
+  gap_fill: interpolate_then_nearest   # default; or none
 ```
 
 - Named events: `february_2021` (14 to 17 February 2021), `december_2022` (22 to 24 December 2022), `august_2023`
@@ -71,11 +71,13 @@ weather_injection:
   (14 to 17 February 2021 replaces 14 to 17 February 2018), so the non-weather end uses and the hour-of-week terms come
   from the base-year days they replace. The base-year days keep their own weekdays and holidays. A 29 February in an
   event window has no day in 2018 and is dropped, with a warning.
-- `gap_fill: none`: a building-hour without a station temperature keeps its base-year heating and cooling, and the
-  result counts those building-hours. `interpolate_then_nearest`: gaps up to 2 hours by straight line; longer gaps from
-  the nearest station that reports in that hour, shifted by the mean difference between the two stations at the same
-  hour of day over the 30 days before the window. The result counts interpolated and neighbour hours, with each
-  neighbour and its offset.
+- `gap_fill: interpolate_then_nearest` is the default (`params/temperature.csv` row `gap_fill_default`): gaps up to 2
+  hours by straight line; longer gaps from the nearest station that reports in that hour, shifted by the mean
+  difference between the two stations at the same hour of day over the 30 days before the window. The result counts
+  interpolated and neighbour hours, with each neighbour and its offset. `gap_fill: none` (or null or false): a
+  building-hour without a station temperature keeps its base-year heating and cooling, and the result counts those
+  building-hours. With none an event peak is understated whenever stations are silent in its coldest or hottest hours.
+  `validation/blind_fill.py` hides station hours that were reported, fills them with this rule and compares.
 - A building whose station has no record in the event year takes the nearest station with a record for the whole
   window.
 
@@ -124,6 +126,8 @@ NOAA's copy at https://noaa-global-hourly-pds.s3.amazonaws.com/<year>/<USAF><WBA
   recomputed; only the heating and cooling series and their parts change.
 - Homes need ResStock 2024 Release 2 columns (delivered loads in kBtu); businesses need ComStock 2024 Release 1
   columns. Other releases are not checked.
+- For `ercot_cold_1989`, 35 of the 77 stations of the map have a 1989 file in NOAA Global Hourly, so most buildings
+  take a stand-in station.
 
 ## Sources
 
