@@ -5,19 +5,21 @@
       window: null                  # or {start: YYYY-MM-DD, end: YYYY-MM-DD} to use any other window
       placement: same_dates
       temperature_source: noaa_stations
-      gap_fill: none                # none | interpolate_then_nearest
+      gap_fill: interpolate_then_nearest   # or none; the default is params temperature.csv gap_fill_default
 
 event none with window null leaves every file unchanged. event none with a window uses that window. A named event
-together with a window is refused, because it is not clear which one is meant.
+together with a window is refused, because it is not clear which one is meant. Without a gap_fill key the option is
+the value of params temperature.csv gap_fill_default; an explicit none, null or false means no fill.
 """
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
+from . import _params
 from .events import Window, named_events
 
 PLACEMENTS = ("same_dates",)
@@ -30,13 +32,21 @@ class SettingsError(ValueError):
     """A settings block that cannot be used, with the reason in plain words."""
 
 
+def default_gap_fill() -> str:
+    """The gap option used when the settings have no gap_fill key (params temperature.csv gap_fill_default)."""
+    v = _params.text("temperature", "gap_fill_default")
+    if v not in GAP_OPTIONS:
+        raise ValueError(f"params/temperature.csv gap_fill_default {v!r} is not one of {', '.join(GAP_OPTIONS)}")
+    return v
+
+
 @dataclass(frozen=True)
 class Settings:
     event: str | None
     window: Window | None
     placement: str = "same_dates"
     temperature_source: str = "noaa_stations"
-    gap_fill: str = "none"
+    gap_fill: str = field(default_factory=default_gap_fill)
 
     @property
     def active(self) -> bool:
@@ -73,7 +83,7 @@ def from_dict(block: dict) -> Settings:
     source = str(block.get("temperature_source", "noaa_stations"))
     if source not in SOURCES:
         raise SettingsError(f"unknown temperature_source {source!r}; known: {', '.join(SOURCES)}")
-    gap = block.get("gap_fill", "none")
+    gap = block.get("gap_fill", default_gap_fill())
     gap = "none" if gap is None or gap is False else str(gap)
     if gap not in GAP_OPTIONS:
         raise SettingsError(f"unknown gap_fill option {gap!r}; known: {', '.join(GAP_OPTIONS)}")

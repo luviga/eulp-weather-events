@@ -3,14 +3,14 @@ import warnings
 
 import pytest
 
-from eulp_weather_events import SettingsError, from_dict, load
+from eulp_weather_events import Settings, SettingsError, _params, from_dict, load
 from eulp_weather_events.events import named_events, place_same_dates
 
 
 def test_named_event_and_defaults():
     s = from_dict({"weather_injection": {"event": "february_2021"}})
     assert s.active and s.window.start == dt.date(2021, 2, 14) and s.window.end == dt.date(2021, 2, 17)
-    assert s.gap_fill == "none" and s.placement == "same_dates"
+    assert s.gap_fill == "interpolate_then_nearest" and s.placement == "same_dates"
 
 
 def test_none_is_inactive():
@@ -78,3 +78,19 @@ def test_29_february_dropped():
         pairs = place_same_dates(days, 2018)
     assert [b for _, b in pairs] == [dt.date(2018, 2, 28), dt.date(2018, 3, 1)]
     assert any("2020-02-29" in str(x.message) for x in w)
+
+
+def test_gap_fill_default_is_fill():
+    assert from_dict({"event": "february_2021"}).gap_fill == "interpolate_then_nearest"
+    assert Settings(None, None).gap_fill == "interpolate_then_nearest"
+
+
+@pytest.mark.parametrize("v", ["none", None, False])
+def test_explicit_none_means_no_fill(v):
+    assert from_dict({"event": "february_2021", "gap_fill": v}).gap_fill == "none"
+
+
+def test_gap_fill_default_row():
+    r = _params.table("temperature")["gap_fill_default"]
+    assert r["value"] == "interpolate_then_nearest" and r["unit"] == "gap option"
+    assert r["source_or_assumption"].startswith("ASSUMPTION:") and "http" in r["source_or_assumption"]

@@ -114,3 +114,32 @@ def test_inject_building_keeps_column_types():
     h = pd.DatetimeIndex(["2018-03-01 05:00"])
     z = inject_building(f, {"heating": pd.Series([8.0], index=h)}, "res")
     assert (z.dtypes == f.dtypes).all()
+
+
+def test_default_fills_and_explicit_none_keeps_base_year(homes, tmp_path):
+    """Default settings fill the 5-hour gap from a neighbour; an explicit none keeps and counts base-year values."""
+    import shutil
+
+    from eulp_weather_events import stations
+
+    d, base = homes
+    noaa = tmp_path / "noaa"
+    shutil.copytree(d / "noaa", noaa)
+    nb = stations.by_distance(synth.STATION, stations.station_coords())[0]
+    utc = pd.date_range("2020-12-31 00:00", "2022-01-01 00:00", freq="h")
+    synth.noaa_file(noaa / "2021" / f"{nb}.csv", utc, np.full(len(utc), 40.0))
+    win = {"start": "2021-02-14", "end": "2021-02-15"}
+    rep_d = inject_folder(d / "in", tmp_path / "out_default", "res", from_dict({"event": "none", "window": win}),
+                          base, noaa)
+    assert rep_d.gap_counts["building_hours_kept_base_year"] == 0
+    assert rep_d.gap_counts["station_hours_from_neighbour"] == 5
+    rep_n = inject_folder(d / "in", tmp_path / "out_none", "res",
+                          from_dict({"event": "none", "window": win, "gap_fill": "none"}), base, noaa)
+    assert rep_n.gap_counts["building_hours_kept_base_year"] == 5 * N
+    c = synth.RES_FILE_COLS["heating"]
+    for b in base.index:
+        a = pd.read_parquet(d / "in" / f"{b}-0.parquet")
+        z = pd.read_parquet(tmp_path / "out_none" / f"{b}-0.parquet")
+        lab = hour_labels(a["timestamp"])
+        gap_rows = (lab > pd.Timestamp("2018-02-14 04:00")) & (lab <= pd.Timestamp("2018-02-14 09:00"))
+        pd.testing.assert_series_equal(a.loc[gap_rows, c], z.loc[gap_rows, c])
