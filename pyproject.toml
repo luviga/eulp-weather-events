@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eulp-weather-events"
+version = "0.1.0"
+description = "Recompute heating and cooling in NREL ResStock and ComStock building load files for the days of an observed weather event."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scikit-learn>=1.4",
+    "pyarrow>=14",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+validation = ["matplotlib>=3.8", "requests>=2.31"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+eulp_weather_events = ["params/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
