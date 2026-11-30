@@ -137,3 +137,7 @@ NOAA's copy at https://noaa-global-hourly-pds.s3.amazonaws.com/<year>/<USAF><WBA
 - NERC TPL-008-1 benchmark weather events (ERCOT dates, pp. 8 and 10):
   https://www.nerc.com/globalassets/standards/projects/2023-07/tpl-008-1-ero-benchmark-weather-event-development-and-maintenance-process-final.pdf
 - Every other value: the `source_or_assumption` column of the tables in `src/eulp_weather_events/params/`.
+
+## License
+
+License: Apache 2.0, see [LICENSE](LICENSE).
