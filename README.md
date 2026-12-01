@@ -5,15 +5,16 @@ weather event, keeping every other end use as in the base year.
 
 The package takes the building files of a base year (2018: ResStock 2024 Release 2 and ComStock 2024 Release 1,
 AMY2018) and a dated window of observed weather, and returns the same files with heating and cooling recomputed for
-the event days from NOAA station temperatures. Every other column keeps its base-year values.
+the event days from NOAA station temperatures. The totals that hold heating and cooling move by the same change;
+every other column keeps its base-year values.
 
 ## Words
 
 - Base year: the weather year of the building files the package starts from, here 2018 (ResStock 2024 Release 2 and
   ComStock 2024 Release 1, AMY2018).
 - Event: a dated window of observed weather, for example 14 to 17 February 2021.
-- Injection: recomputing a building's heating and cooling for the event days from the event temperatures, keeping
-  every other column as in the base year.
+- Injection: recomputing a building's heating and cooling for the event days from the event temperatures, moving
+  the totals that hold them by the same change and keeping every other column as in the base year.
 - Rule E (homes): fit a time-of-week and temperature line on the heat (and cooling) the system delivers, turn
   delivered heat into electricity with NREL's equipment rules (heat pump capacity retention, backup at a coefficient
   of performance of 1, resistance at 1, fan and pump ratios), then add a random forest, pooled per heating class, that
@@ -44,6 +45,18 @@ the event days from NOAA station temperatures. Every other column keeps its base
   47 deg F; heat pumps already in the base-year files, 0.50 at 5 deg F to 1.0 at 47 deg F (ASSUMPTION).
 - No event-day load enters any fit: every fit asserts that its hours lie in the base year and on none of the excluded
   days, and raises `LeakError` otherwise.
+
+Totals in the building files: on every row of the event hours, the sum of the changes of the part columns (new
+value minus base-year value) is added to each total that holds the parts, and to its `_intensity` twin through the same
+file factor the parts use. Homes: `out.electricity.total.energy_consumption`, `out.electricity.net.energy_consumption`,
+`out.site_energy.total.energy_consumption` and `out.site_energy.net.energy_consumption`. Businesses:
+`out.electricity.total.energy_consumption` and `out.site_energy.total.energy_consumption`. In ResStock 2024 Release 2
+and ComStock 2024 Release 1 each of these is, row by row, a sum that includes every electricity end use, in kWh like the
+parts (net columns add the parts before PV is taken off). Rows outside the event hours, and files with none of these
+columns, keep their totals. The fuel totals (natural gas, propane, fuel oil, district heating, district cooling, other
+fuel) do not move, because the package replaces electricity columns only. The ResStock emissions columns
+`out.total.<scenario>.co2e_kg` and `out.total.<scenario>__<fuel>.co2e_kg` do not move either: they are in kg of CO2e
+and depend on hourly emission factors that the files do not carry.
 
 Pooled pieces: the forests of rules D4 and E are trained on all buildings of one heating class passed in one call. A
 call with few buildings trains a weaker forest, so pass a whole building set at once.
@@ -115,15 +128,14 @@ print(report.gap_counts)                      # building-hours kept at base-year
 
 Businesses take `sector="com"` and `county_weather_dir`, the folder of NREL county weather files
 `<county>_2018.csv`. For arrays already in memory, `inject_hourly` (one setting) and `inject_many` (several settings,
-one fit) return the new hourly values of every part column on the event hours.
+one fit) return the new hourly values of every part column on the event hours; they return parts only, and
+`inject_building` moves the totals when it writes a file.
 
 NOAA files: https://www.ncei.noaa.gov/data/global-hourly/access/<year>/<USAF><WBAN>.csv (the address forwards to
 NOAA's copy at https://noaa-global-hourly-pds.s3.amazonaws.com/<year>/<USAF><WBAN>.csv).
 
 ## Known limits
 
-- Totals (`out.electricity.total.energy_consumption`, `out.site_energy.total.energy_consumption` and similar) are not
-  recomputed; only the heating and cooling series and their parts change.
 - Homes need ResStock 2024 Release 2 columns (delivered loads in kBtu); businesses need ComStock 2024 Release 1
   columns. Other releases are not checked.
 - For `ercot_cold_1989`, 35 of the 77 stations of the map have a 1989 file in NOAA Global Hourly, so most buildings
