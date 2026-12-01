@@ -1,4 +1,5 @@
-"""Injection: recompute heating and cooling of the event days, keep every other column as in the base year.
+"""Injection: recompute heating and cooling of the event days and move the totals that hold them by the same change;
+keep every other column as in the base year.
 
 Assembly (decision of 26 November 2026): homes take rule E for every weather series; businesses take rule D4 for the
 heating series and rule B for the cooling series and the fans and pumps series. The forests of D4 and E are trained
@@ -8,7 +9,8 @@ Three levels:
   fit_predict   rules on arrays: fit on the base year, predict the target hours.
   inject_hourly arrays of a set of buildings: event temperatures, prediction, new values of every part column on the
                 event hours, base-year values kept where the station has no temperature.
-  inject_building / inject_folder   NREL building files (15-minute or hourly parquet).
+  inject_building / inject_folder   NREL building files (15-minute or hourly parquet): parts replaced, totals that
+                hold them moved by their change.
 """
 from __future__ import annotations
 
@@ -148,7 +150,7 @@ def inject_hourly(sector, idx, S, T_raw, meta, counties, settings: Settings, sto
     idx: base-year hour labels (h); S: {part: h x n} hourly kWh, plus dl_heat, dl_cool and fuel backup columns for
     homes; T_raw: base-year raw temperature (h x n, deg F: homes in-file outdoor, businesses county file at the shift);
     meta: res_meta or com_meta rows in column order; counties: county per building. Returns None when the settings
-    name no event."""
+    name no event. The result holds part values only; the totals that hold the parts are moved by inject_building."""
     if not settings.active:
         return None
     return inject_many(sector, idx, S, T_raw, meta, counties, [settings], store, base_year, exclude_days)[0]
@@ -159,7 +161,8 @@ def inject_many(sector, idx, S, T_raw, meta, counties, settings_list, store: Sta
     """inject_hourly for several settings with one fit: the rules are fitted once on the base year (without the days
     of every event, should one lie in the base year) and predict the hours of every setting together. Each prediction
     hour depends only on its own temperature and hour of week, so the result for each setting equals a call of its
-    own with the same fit. Returns one InjectionResult (or None for a setting with no event) per setting."""
+    own with the same fit. Returns one InjectionResult (or None for a setting with no event) per setting, with part
+    values only; the totals that hold the parts are moved by inject_building."""
     idx = pd.DatetimeIndex(idx)
     base_year = base_year_of(idx) if base_year is None else int(base_year)
     T_rule = temperature.rule_form(np.asarray(T_raw, float), sector)
@@ -217,16 +220,26 @@ def _intensity_factor(frame: pd.DataFrame) -> float | None:
     return None
 
 
+def _set_rows(out: pd.DataFrame, c: str, rows: np.ndarray, values: np.ndarray, dtype) -> None:
+    col = out[c].to_numpy(copy=True)
+    col[rows] = values.astype(col.dtype)
+    out[c] = pd.Series(col, index=out.index).astype(dtype)  # keep the column type (numpy or pyarrow)
+
+
 def inject_building(frame: pd.DataFrame, new_hourly: dict, sector: str) -> pd.DataFrame:
-    """A copy of one building file with the part columns replaced on the event hours.
+    """A copy of one building file with the part columns replaced on the event hours and the totals that hold them
+    moved by their change.
 
     new_hourly: {part: Series of kWh per hour indexed by hour-end label}. Within an hour the new energy is shared
     among the file's rows in proportion to their base-year values of that column, evenly where those are all zero.
-    A column's _intensity twin, where present, is rescaled with it. Every other column and every other hour is left
-    as it is."""
+    A column's _intensity twin, where present, is rescaled with it. On each changed row, the sum of the parts' changes
+    (new value minus base-year value, as stored) is added to every total of columns.totals(sector) present in the
+    file, times its sign, and to the total's _intensity twin through the same file factor. Every other column and
+    every other hour is left as it is."""
     out = frame.copy()
     lab = columns.hour_labels(frame["timestamp"])
     k_int = _intensity_factor(frame)
+    change = np.zeros(len(frame))
     for p, s in new_hourly.items():
         c = columns.elec(p)
         if c not in out.columns:
@@ -243,14 +256,21 @@ def inject_building(frame: pd.DataFrame, new_hourly: dict, sector: str) -> pd.Da
         cnt = g.groupby("h").b.transform("size").to_numpy()
         share = np.where(hs > 0, base / np.where(hs > 0, hs, 1), 1.0 / cnt)
         val = s.reindex(lr).to_numpy(float) * share
-        col = out[c].to_numpy(copy=True)
-        col[rows] = val.astype(col.dtype)
-        out[c] = pd.Series(col, index=out.index).astype(frame[c].dtype)  # keep the column type (numpy or pyarrow)
+        _set_rows(out, c, rows, val, frame[c].dtype)
+        change[rows] += out[c].to_numpy(float)[rows] - base
         ci = c + "_intensity"
         if ci in out.columns and k_int is not None:
-            ic = out[ci].to_numpy(copy=True)
-            ic[rows] = (val * k_int).astype(ic.dtype)
-            out[ci] = pd.Series(ic, index=out.index).astype(frame[ci].dtype)
+            _set_rows(out, ci, rows, val * k_int, frame[ci].dtype)
+    rows = np.flatnonzero(change != 0)
+    if len(rows) == 0:
+        return out
+    for c, sign in columns.totals(sector).items():
+        if c not in out.columns:
+            continue
+        _set_rows(out, c, rows, frame[c].to_numpy(float)[rows] + sign * change[rows], frame[c].dtype)
+        ci = c + "_intensity"
+        if ci in out.columns and k_int is not None:
+            _set_rows(out, ci, rows, frame[ci].to_numpy(float)[rows] + sign * change[rows] * k_int, frame[ci].dtype)
     return out
 
 

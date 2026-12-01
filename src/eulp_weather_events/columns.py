@@ -20,6 +20,20 @@ def parts(sector: str) -> dict[str, list[str]]:
     return RES_PARTS if sector == "res" else COM_PARTS
 
 
+# Totals that hold the electricity parts, each with the sign of a part's change in the total. In the ResStock 2024
+# Release 2 and ComStock 2024 Release 1 files these totals are sums, row by row, that include every electricity end
+# use, in kWh like the parts, so no unit factor is needed. The net columns add the parts before PV is taken off.
+# Fuel totals (natural gas, propane, fuel oil, district heating and cooling, other fuel) hold no electricity part.
+RES_TOTALS = {"out.electricity.total.energy_consumption": 1, "out.electricity.net.energy_consumption": 1,
+              "out.site_energy.total.energy_consumption": 1, "out.site_energy.net.energy_consumption": 1}
+COM_TOTALS = {"out.electricity.total.energy_consumption": 1, "out.site_energy.total.energy_consumption": 1}
+
+
+def totals(sector: str) -> dict[str, int]:
+    """Total column -> sign of the change of the parts in it."""
+    return RES_TOTALS if sector == "res" else COM_TOTALS
+
+
 def elec(name: str) -> str:
     return f"out.electricity.{name}.energy_consumption"
 
