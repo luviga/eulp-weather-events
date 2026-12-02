@@ -101,6 +101,55 @@ def res_file(idx, T, S, j, quarter=True):
     d["out.electricity.plug_loads.energy_consumption"] = np.full(len(ts), 0.1, np.float32)
     d["out.electricity.total.energy_consumption"] = sum(d[c] for c in RES_FILE_COLS.values()) + d[
         "out.electricity.plug_loads.energy_consumption"]
+    # PV, net, natural gas and site energy columns, so every kind of total of the NREL files is exercised
+    hod = np.asarray(ts.hour, float) + np.asarray(ts.minute, float) / 60
+    d[RES_PV] = (0.05 / k * np.maximum(np.sin(np.pi * (hod - 6) / 12), 0)).astype(np.float32)
+    d["out.electricity.net.energy_consumption"] = d["out.electricity.total.energy_consumption"] - d[RES_PV]
+    d["out.natural_gas.hot_water.energy_consumption"] = np.full(len(ts), 0.2 / k, np.float32)
+    d["out.natural_gas.total.energy_consumption"] = d["out.natural_gas.hot_water.energy_consumption"].copy()
+    d["out.site_energy.total.energy_consumption"] = (d["out.electricity.total.energy_consumption"]
+                                                    + d["out.natural_gas.total.energy_consumption"])
+    d["out.site_energy.net.energy_consumption"] = d["out.site_energy.total.energy_consumption"] - d[RES_PV]
+    for c in RES_TOTAL_COLS + ["out.natural_gas.total.energy_consumption"]:
+        d[c + "_intensity"] = (d[c] / 1500.0).astype(np.float32)
+    return pd.DataFrame(d)
+
+
+RES_PV = "out.electricity.pv.energy_consumption"
+# totals of a homes file that hold every part of RES_FILE_COLS
+RES_TOTAL_COLS = ["out.electricity.total.energy_consumption", "out.electricity.net.energy_consumption",
+                  "out.site_energy.total.energy_consumption", "out.site_energy.net.energy_consumption"]
+
+COM_FILE_COLS = {p: f"out.electricity.{p}.energy_consumption"
+                 for p in ("heating", "cooling", "heat_rejection", "fans", "pumps", "heat_recovery")}
+# totals of a businesses file that hold every part of COM_FILE_COLS
+COM_TOTAL_COLS = ["out.electricity.total.energy_consumption", "out.site_energy.total.energy_consumption"]
+COM_SQFT = 10000.0
+
+
+def com_file(idx, T, j=0, quarter=True):
+    """A ComStock-like building file of business j (float64 columns, intensity twins after the energy columns)."""
+    if quarter:
+        ts = pd.date_range(idx[0] - pd.Timedelta(minutes=45), idx[-1], freq="15min")
+        rep, k = idx.get_indexer(ts.ceil("h")), 4.0
+    else:
+        ts, rep, k = idx, np.arange(len(idx)), 1.0
+    t = T[rep, j]
+    heat = 0.4 * np.maximum(55 - t, 0) / k
+    cool = 0.3 * np.maximum(t - 72, 0) / k
+    e = {"heating": heat, "cooling": cool, "heat_rejection": 0.1 * cool, "fans": np.full(len(ts), 0.5 / k),
+         "pumps": 0.05 * (heat + cool), "heat_recovery": np.full(len(ts), 0.02 / k),
+         "interior_lighting": np.full(len(ts), 1.0 / k)}
+    d = {"timestamp": ts}
+    for p, v in e.items():
+        d[f"out.electricity.{p}.energy_consumption"] = v
+    d["out.natural_gas.water_systems.energy_consumption"] = np.full(len(ts), 0.3 / k)
+    d["out.natural_gas.total.energy_consumption"] = d["out.natural_gas.water_systems.energy_consumption"].copy()
+    d["out.electricity.total.energy_consumption"] = sum(e.values())
+    d["out.site_energy.total.energy_consumption"] = (d["out.electricity.total.energy_consumption"]
+                                                    + d["out.natural_gas.total.energy_consumption"])
+    for c in [c for c in d if c != "timestamp"]:
+        d[c + "_intensity"] = d[c] / COM_SQFT
     return pd.DataFrame(d)
 
 

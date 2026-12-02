@@ -3,6 +3,6 @@ for the days of an observed weather event, keeping every other end use as in the
 from .inject import fit_predict, inject_building, inject_folder, inject_hourly
 from .settings import Settings, SettingsError, from_dict, load
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["fit_predict", "inject_building", "inject_folder", "inject_hourly", "Settings", "SettingsError",
            "from_dict", "load", "__version__"]
